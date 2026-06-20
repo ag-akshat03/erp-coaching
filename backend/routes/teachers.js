@@ -3,6 +3,7 @@ const router = express.Router();
 const Teacher = require('../models/Teacher');
 const User = require('../models/User');
 const { protect, authorize } = require('../middleware/auth');
+const UserFactory = require('../services/UserFactory');
 
 router.get('/', protect, authorize('admin'), async (req, res) => {
   try {
@@ -28,8 +29,11 @@ router.get('/:id', protect, authorize('admin'), async (req, res) => {
 router.post('/', protect, authorize('admin'), async (req, res) => {
   try {
     const { name, email, password, phone, employeeId, subjects, qualification, experience, salary } = req.body;
-    const user = await User.create({ name, email, password, role: 'teacher', phone });
-    const teacher = await Teacher.create({ user: user._id, employeeId, subjects, qualification, experience, salary });
+    const teacher = await UserFactory.register(
+      'teacher',
+      { name, email, password, role: 'teacher', phone },
+      { employeeId, subjects, qualification, experience, salary }
+    );
     res.status(201).json(await teacher.populate('user', 'name email phone'));
   } catch (err) {
     res.status(500).json({ message: err.message });

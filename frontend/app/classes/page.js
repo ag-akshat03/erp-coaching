@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import api from '../../lib/api';
 import toast from 'react-hot-toast';
-import { Plus, Trash2, Clock, Users } from 'lucide-react';
+import { Plus, Trash2, Clock, Users, Pencil } from 'lucide-react';
+import { ClassPayloadBuilder } from '../../lib/PayloadBuilders';
 
 export default function ClassesPage() {
   const [classes, setClasses] = useState([]);
@@ -10,6 +11,7 @@ export default function ClassesPage() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ name: '', subject: '', teacher: '', fees: '', room: '', 'schedule.days': '', 'schedule.startTime': '', 'schedule.endTime': '' });
 
   const fetchAll = async () => {
@@ -24,17 +26,48 @@ export default function ClassesPage() {
 
   useEffect(() => { fetchAll(); }, []);
 
-  const handleCreate = async (e) => {
+  const handleOpenCreateModal = () => {
+    setEditingId(null);
+    setForm({ name: '', subject: '', teacher: '', fees: '', room: '', 'schedule.days': '', 'schedule.startTime': '', 'schedule.endTime': '' });
+    setShowModal(true);
+  };
+
+  const handleOpenEditModal = (c) => {
+    setEditingId(c._id);
+    setForm({
+      name: c.name || '',
+      subject: c.subject || '',
+      teacher: c.teacher?._id || '',
+      fees: c.fees || '',
+      room: c.room || '',
+      'schedule.days': c.schedule?.days ? c.schedule.days.join(', ') : '',
+      'schedule.startTime': c.schedule?.startTime || '',
+      'schedule.endTime': c.schedule?.endTime || ''
+    });
+    setShowModal(true);
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = {
-        name: form.name, subject: form.subject, teacher: form.teacher || undefined,
-        fees: Number(form.fees), room: form.room,
-        schedule: { days: form['schedule.days'].split(',').map(d => d.trim()), startTime: form['schedule.startTime'], endTime: form['schedule.endTime'] }
-      };
-      await api.post('/classes', payload);
-      toast.success('Class created');
+      // Use LLD Builder Pattern to construct the request payload cleanly
+      const payload = new ClassPayloadBuilder()
+        .setName(form.name)
+        .setSubject(form.subject)
+        .setTeacher(form.teacher)
+        .setFees(form.fees)
+        .setRoom(form.room)
+        .setSchedule(form['schedule.days'], form['schedule.startTime'], form['schedule.endTime'])
+        .build();
+
+      if (editingId) {
+        await api.put(`/classes/${editingId}`, payload);
+        toast.success('Class updated');
+      } else {
+        await api.post('/classes', payload);
+        toast.success('Class created');
+      }
       setShowModal(false);
       fetchAll();
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
@@ -56,7 +89,7 @@ export default function ClassesPage() {
           <h1 className="text-xl font-bold text-gray-900">Classes</h1>
           <p className="text-sm text-gray-500 mt-0.5">{classes.length} active</p>
         </div>
-        <button onClick={() => setShowModal(true)} className="btn-primary flex items-center gap-2">
+        <button onClick={handleOpenCreateModal} className="btn-primary flex items-center gap-2">
           <Plus size={15} /> New Class
         </button>
       </div>
@@ -70,9 +103,14 @@ export default function ClassesPage() {
                   <p className="font-semibold text-gray-900">{c.name}</p>
                   <span className="badge-green mt-1 inline-block">{c.subject}</span>
                 </div>
-                <button onClick={() => handleDelete(c._id)} className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg">
-                  <Trash2 size={13} />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => handleOpenEditModal(c)} className="p-1.5 text-gray-400 hover:text-primary hover:bg-primary-light rounded-lg transition-colors">
+                    <Pencil size={13} />
+                  </button>
+                  <button onClick={() => handleDelete(c._id)} className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg">
+                    <Trash2 size={13} />
+                  </button>
+                </div>
               </div>
               <div className="space-y-2 text-sm text-gray-500">
                 <div className="flex items-center gap-2">
@@ -104,9 +142,9 @@ export default function ClassesPage() {
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="p-6 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900">Create New Class</h2>
+              <h2 className="font-semibold text-gray-900">{editingId ? 'Edit Class Details' : 'Create New Class'}</h2>
             </div>
-            <form onSubmit={handleCreate} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Class Name*</label>
@@ -147,7 +185,7 @@ export default function ClassesPage() {
               <div className="flex gap-3 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="btn-secondary flex-1">Cancel</button>
                 <button type="submit" disabled={saving} className="btn-primary flex-1 flex justify-center items-center gap-2">
-                  {saving ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : 'Create Class'}
+                  {saving ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : (editingId ? 'Save Changes' : 'Create Class')}
                 </button>
               </div>
             </form>

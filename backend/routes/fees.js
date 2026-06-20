@@ -2,6 +2,11 @@ const express = require('express');
 const router = express.Router();
 const Fee = require('../models/Fee');
 const { protect, authorize } = require('../middleware/auth');
+const { StandardFeeStatusStrategy, strategyContext } = require('../services/FeeStatusStrategy');
+const paymentSubjectInstance = require('../services/PaymentObserver');
+
+const standardStrategy = new StandardFeeStatusStrategy();
+const feeStatusContext = strategyContext(standardStrategy);
 
 router.get('/', protect, authorize('admin'), async (req, res) => {
   try {
@@ -52,11 +57,14 @@ router.put('/:id', protect, authorize('admin'), async (req, res) => {
     fee.remarks = remarks || fee.remarks;
     fee.paidDate = new Date();
 
-    if (paidAmount >= fee.amount) fee.status = 'paid';
-    else if (paidAmount > 0) fee.status = 'partial';
-    else if (new Date() > fee.dueDate) fee.status = 'overdue';
+    // Use LLD Strategy Pattern to calculate the status dynamically
+    fee.status = feeStatusContext.calculate(fee.amount, paidAmount, fee.dueDate);
 
     await fee.save();
+
+    // Notify observers using LLD Observer Pattern
+    paymentSubjectInstance.notify(fee);
+
     res.json(fee);
   } catch (err) {
     res.status(500).json({ message: err.message });
