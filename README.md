@@ -1,6 +1,28 @@
 # 🎓 Coaching Institute ERP System
 
-Full-stack ERP built with Next.js, Node.js (Express), MongoDB, Tailwind CSS & JWT.
+A robust, enterprise-grade Full-Stack ERP built with **Next.js 14**, **Node.js (Express)**, **MongoDB**, **Tailwind CSS**, and **JWT Authentication**. It features modern UI components and incorporates industry-standard software design patterns.
+
+---
+
+## 🏗️ Architecture & Low-Level Design (LLD) Patterns
+
+To ensure clean, maintainable, and extensible code, this project implements key GoF (Gang of Four) Design Patterns across the codebase:
+
+### 🏭 1. Factory Pattern (`backend/services/UserFactory.js`)
+*   **Purpose**: Decouples user registration from specific role implementation logic.
+*   **Behavior**: Dynamically instantiates the core `User` credentials first, then instantiates and binds the appropriate profile (`Student` or `Teacher`) depending on the selected role.
+
+### 🧭 2. Strategy Pattern (`backend/services/FeeStatusStrategy.js`)
+*   **Purpose**: Decouples the logic for calculating student fee payment status, making it easy to swap rules in the future (e.g., adding grace periods or late fee rules).
+*   **Behavior**: The `StandardFeeStatusStrategy` dynamically computes statuses (`paid`, `partial`, `overdue`, or `pending`) based on dates and transaction amounts using a unified Context object.
+
+### 🔔 3. Observer Pattern (`backend/services/PaymentObserver.js`)
+*   **Purpose**: Automatically triggers notifications and logs when payments occur without tight coupling inside the payment router.
+*   **Behavior**: When a payment status updates, the `PaymentSubject` alerts all registered observers (e.g., `ConsoleLoggerObserver` logs transaction records to the terminal, and `ReceiptSimulatorObserver` simulates email receipt dispatch).
+
+### 🛠️ 4. Builder Pattern (`frontend/lib/PayloadBuilders.js`)
+*   **Purpose**: Streamlines form field parsing and complex payload construction on the client side.
+*   **Behavior**: `ClassPayloadBuilder` and `TeacherPayloadBuilder` construct type-safe API payloads with chainable setters, normalizing string-to-array transformations (e.g., subjects, schedule days) and parsing optional fields safely.
 
 ---
 
@@ -9,275 +31,133 @@ Full-stack ERP built with Next.js, Node.js (Express), MongoDB, Tailwind CSS & JW
 ```
 erp-coaching/
 ├── backend/          ← Express + MongoDB API
-│   ├── models/       ← Mongoose schemas
-│   ├── routes/       ← REST API routes
-│   ├── middleware/   ← JWT auth middleware
-│   ├── server.js
-│   ├── seed.js       ← Demo data seeder
-│   └── .env.example
-└── frontend/         ← Next.js 14 app
-    ├── app/          ← Pages (App Router)
-    ├── components/   ← Shared UI components
-    └── lib/          ← API client + Auth context
+│   ├── middleware/   ← JWT Auth & Role Authorization
+│   ├── models/       ← Mongoose Schemas (User, Student, Teacher, Class, Fee)
+│   ├── routes/       ← REST API Endpoints
+│   ├── services/     ← LLD Pattern Implementations (Factory, Strategy, Observer)
+│   ├── server.js     ← Express App Entrypoint & Database Connection
+│   └── seed.js       ← Mock Dataset Seeder
+└── frontend/         ← Next.js 14 Web Application
+    ├── app/          ← Pages & Routing (App Router)
+    │   ├── classes/  ← Class Scheduling & Allocation Page
+    │   ├── students/ ← Student Profiles & Academics (Dynamic [id] profile)
+    │   └── teachers/ ← Teacher Directory Page
+    ├── components/   ← Shared Reusable UI Components
+    └── lib/          ← API Clients, Auth Context & Payload Builders
 ```
-
----
-
-## ⚙️ Prerequisites
-
-Install these before anything else:
-
-| Tool | Version | Download |
-|------|---------|----------|
-| Node.js | 18+ | https://nodejs.org |
-| MongoDB Community | 6+ | https://www.mongodb.com/try/download/community |
-| Git | Any | https://git-scm.com |
 
 ---
 
 ## 🚀 Step-by-Step Setup
 
-### STEP 1 — Install Node.js
+### Prerequisites
+Make sure you have Node.js (v18+), MongoDB (v6+), and Git installed.
 
-1. Go to https://nodejs.org
-2. Download the **LTS** version (18.x or higher)
-3. Run the installer — keep all defaults
-4. Verify installation:
+### 1. Set Up the Backend
+1. Open a terminal in the `backend/` folder:
+   ```bash
+   cd backend
    ```
-   node --version     # should print v18.x.x or higher
-   npm --version      # should print 9.x.x or higher
+2. Install dependencies:
+   ```bash
+   npm install
    ```
-
----
-
-### STEP 2 — Install MongoDB
-
-1. Go to https://www.mongodb.com/try/download/community
-2. Select **Version 7.0**, your OS, and MSI package
-3. Run the installer
-4. During install, check **"Install MongoDB as a Service"** — this makes it auto-start
-5. Also install **MongoDB Compass** (the GUI) when prompted — optional but useful
-6. Verify MongoDB is running:
-   ```
-   # Windows — open Command Prompt as Administrator:
-   net start MongoDB
-
+3. Copy environment configuration:
+   ```bash
+   # Windows:
+   copy .env.example .env
    # Mac/Linux:
-   brew services start mongodb-community
-   # OR
-   sudo systemctl start mongod
+   cp .env.example .env
    ```
+4. Seed the database with demo data:
+   ```bash
+   node seed.js
+   ```
+5. Start the backend developer server:
+   ```bash
+   npm run dev
+   ```
+   *The server runs at `http://localhost:5000`.*
 
----
-
-### STEP 3 — Get the Project Files
-
-If you downloaded a ZIP, extract it to a folder like `C:\Projects\erp-coaching` or `~/projects/erp-coaching`.
-
-Then open a terminal (Command Prompt / PowerShell / Terminal) and navigate into it:
-```
-cd C:\Projects\erp-coaching       # Windows
-cd ~/projects/erp-coaching        # Mac/Linux
-```
-
----
-
-### STEP 4 — Set Up the Backend
-
-Open a terminal in the `backend/` folder:
-
-```bash
-cd backend
-```
-
-**4a. Install dependencies:**
-```bash
-npm install
-```
-
-**4b. Create your environment file:**
-```bash
-# Windows (Command Prompt):
-copy .env.example .env
-
-# Mac/Linux:
-cp .env.example .env
-```
-
-**4c. Open `.env` and check the values** (defaults work for local dev):
-```
-PORT=5000
-MONGO_URI=mongodb://localhost:27017/erp_coaching
-JWT_SECRET=your_super_secret_jwt_key_change_this_in_production
-JWT_EXPIRE=7d
-NODE_ENV=development
-```
-
-> ⚠️ Change `JWT_SECRET` to any long random string before deploying to production.
-
-**4d. Seed the database with demo data:**
-```bash
-node seed.js
-```
-
-You should see:
-```
-✅ MongoDB connected
-✅ Admin created
-✅ Teachers created
-✅ Classes created
-✅ Students created
-✅ Fee records created
-🎉 Seeding complete!
-```
-
-**4e. Start the backend server:**
-```bash
-npm run dev
-```
-
-You should see:
-```
-✅ MongoDB connected
-🚀 Server running on port 5000
-```
-
-> Leave this terminal open. The backend must keep running.
-
----
-
-### STEP 5 — Set Up the Frontend
-
-Open a **second terminal** (keep the first one running the backend), navigate to the `frontend/` folder:
-
-```bash
-cd frontend       # from the erp-coaching root
-```
-
-**5a. Install dependencies:**
-```bash
-npm install
-```
-> This may take 1–2 minutes.
-
-**5b. Create the environment file:**
-```bash
-# Windows:
-copy .env.local.example .env.local
-
-# Mac/Linux:
-cp .env.local.example .env.local
-```
-
-The file should contain:
-```
-NEXT_PUBLIC_API_URL=http://localhost:5000/api
-```
-
-**5c. Start the frontend:**
-```bash
-npm run dev
-```
-
-You should see:
-```
-▲ Next.js 14.0.4
-- Local: http://localhost:3000
-```
-
----
-
-### STEP 6 — Open the App
-
-Open your browser and go to:
-```
-http://localhost:3000
-```
-
-You'll be redirected to the login page.
+### 2. Set Up the Frontend
+1. Open a second terminal in the `frontend/` folder:
+   ```bash
+   cd frontend
+   ```
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Copy environment configuration:
+   ```bash
+   # Windows:
+   copy .env.local.example .env.local
+   # Mac/Linux:
+   cp .env.local.example .env.local
+   ```
+4. Start the Next.js frontend dev server:
+   ```bash
+   npm run dev
+   ```
+   *The application will launch at `http://localhost:3000`.*
 
 ---
 
 ## 🔑 Demo Login Credentials
 
 | Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@coaching.com | admin123 |
-| Teacher | ramesh@coaching.com | teacher123 |
-| Student | arjun@student.com | student123 |
+| :--- | :--- | :--- |
+| **Admin** | `admin@coaching.com` | `admin123` |
+| **Teacher** | `ramesh@coaching.com` | `teacher123` |
+| **Student** | `arjun@student.com` | `student123` |
 
 ---
 
-## 📌 What Each Role Can Do
+## 📌 Role Permissions & Features
 
-### Admin
-- View dashboard with revenue charts & stats
-- Add/view/delete students and teachers
-- Create and manage classes with schedules
-- Create fee records and record payments
-- Full access to all features
+### 👤 Admin
+*   Full dashboard analytics with statistics and graphs.
+*   Add, edit, view, and delete student and teacher profiles.
+*   Manage classrooms, courses, subject schedules, and rooms.
+*   Record fee payments and manage billing records.
 
-### Teacher
-- View student list
-- Add performance/marks for students
-- View class schedules
+### 👨‍🏫 Teacher
+*   Access the student directory.
+*   Add student academic performance/exam marks.
+*   View scheduled classes and locations.
 
-### Student
-- View their own class and schedule
-- View their own fee records
+### 🎓 Student
+*   View personal schedule, class information, and assigned rooms.
+*   Monitor personal fee records and payment logs.
 
 ---
 
 ## 🛠️ API Endpoints Reference
 
 | Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| POST | /api/auth/register | Public | Register user |
-| POST | /api/auth/login | Public | Login |
-| GET | /api/auth/me | Any | Get current user |
-| GET | /api/students | Admin/Teacher | List students |
-| POST | /api/students | Admin | Create student |
-| DELETE | /api/students/:id | Admin | Delete student |
-| GET | /api/teachers | Admin | List teachers |
-| POST | /api/teachers | Admin | Create teacher |
-| GET | /api/classes | Any | List classes |
-| POST | /api/classes | Admin | Create class |
-| GET | /api/fees | Admin | List fees |
-| POST | /api/fees | Admin | Create fee record |
-| PUT | /api/fees/:id | Admin | Record payment |
-| GET | /api/dashboard/stats | Admin | Dashboard stats |
+| :--- | :--- | :--- | :--- |
+| **POST** | `/api/auth/register` | Public | Register a user |
+| **POST** | `/api/auth/login` | Public | Authenticate a user |
+| **GET** | `/api/auth/me` | Any | Get current session details |
+| **GET** | `/api/students` | Admin/Teacher | Paginated student search |
+| **GET** | `/api/students/:id` | Any | Get single student details |
+| **POST** | `/api/students` | Admin | Create student profile |
+| **PUT** | `/api/students/:id` | Admin | Edit student details |
+| **DELETE** | `/api/students/:id` | Admin | Delete student |
+| **POST** | `/api/students/:id/performance` | Admin/Teacher | Record exam performance |
+| **GET** | `/api/teachers` | Admin | List teacher profiles |
+| **POST** | `/api/teachers` | Admin | Add new teacher |
+| **PUT** | `/api/teachers/:id` | Admin | Edit teacher details |
+| **GET** | `/api/classes` | Any | List classes |
+| **POST** | `/api/classes` | Admin | Create new class |
+| **PUT** | `/api/classes/:id` | Admin | Update class details |
+| **GET** | `/api/fees` | Admin | Search fee records |
+| **PUT** | `/api/fees/:id` | Admin | Record fee payment transaction |
 
 ---
 
 ## ❓ Troubleshooting
 
-**"Cannot connect to MongoDB"**
-- Make sure MongoDB service is running (see Step 2)
-- Check that `MONGO_URI` in `.env` is correct
-
-**"Port 5000 already in use"**
-- Change `PORT=5001` in `.env` and update `NEXT_PUBLIC_API_URL` in `.env.local` to match
-
-**"npm install fails"**
-- Try deleting `node_modules` and `package-lock.json`, then run `npm install` again
-
-**Frontend shows blank / won't load**
-- Make sure the backend is running on port 5000
-- Check browser console (F12) for error messages
-
-**Login says "Invalid email or password"**
-- Make sure you ran `node seed.js` in the backend folder first
-
----
-
-## 🏗️ Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Frontend | Next.js 14 (App Router), Tailwind CSS |
-| Backend | Node.js, Express.js |
-| Database | MongoDB with Mongoose ODM |
-| Auth | JWT (JSON Web Tokens) + bcryptjs |
-| Charts | Chart.js + react-chartjs-2 |
-| HTTP Client | Axios |
-| Notifications | react-hot-toast |
+*   **MongoDB Connection Error**: Make sure your local MongoDB service is running, or double-check the `MONGO_URI` connection string inside `backend/.env`.
+*   **Port Collision (5000)**: If port 5000 is occupied, set `PORT=5001` in `backend/.env` and update `NEXT_PUBLIC_API_URL` to `http://localhost:5001/api` inside `frontend/.env.local`.
+*   **Login Rejected**: Make sure to run `node seed.js` in the backend folder first to populate credentials.
